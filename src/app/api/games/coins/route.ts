@@ -20,15 +20,17 @@ export async function POST(request: Request) {
     if (!pack) return NextResponse.json({ error: 'Paket koin tidak tersedia.' }, { status: 400 });
     const admin = getSupabaseAdmin();
     const orderId = `KOIN-${randomUUID()}`;
+    const uniqueCode = Math.floor(100 + Math.random() * 900);
+    const totalAmount = pack.price + uniqueCode;
     const expiredAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const { error } = await admin.from('transactions').insert({
       unique_id: orderId,
       user_id: user.id,
-      amount: pack.price,
+      amount: totalAmount,
       base_amount: pack.price,
-      total_amount: pack.price,
-      unique_code: 0,
-      qris_payload: generateDynamicQRIS(pack.price),
+      total_amount: totalAmount,
+      unique_code: uniqueCode,
+      qris_payload: generateDynamicQRIS(totalAmount),
       status: 'pending',
       product_type: 'coins',
       product_name: `${pack.coins} Koin KlinikCPNS`,
