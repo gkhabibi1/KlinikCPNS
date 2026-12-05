@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 
 type GameSetting = { game_type: string; display_name: string; coin_cost: number; is_active: boolean };
-type Prize = { id: string; name: string; description: string; reward_type: string; reward_value: number; probability: number; is_active: boolean; display_order: number };
+type Prize = { id: string; name: string; description: string; reward_type: string; reward_value: number; probability: number; is_active: boolean; display_order: number; created_at?: string };
 
 const rewardLabels: Record<string, string> = {
   zonk: 'Zonk', coins: 'Koin gratis', subscription_days: 'Subscribe (hari)',
@@ -43,9 +43,14 @@ export default function AdminGamesSettings() {
     }
     setSaving(true);
     setNotice('');
+    const nowIso = new Date().toISOString();
+    const prizesPayload = prizes.map((prize) => ({
+      ...prize,
+      created_at: prize.created_at || nowIso
+    }));
     const [{ error: gameError }, { error: prizeError }] = await Promise.all([
       supabase.from('game_settings').upsert(games),
-      supabase.from('game_prizes').upsert(prizes)
+      supabase.from('game_prizes').upsert(prizesPayload)
     ]);
     setSaving(false);
     setNotice(gameError || prizeError ? `Gagal menyimpan: ${(gameError || prizeError)?.message}` : 'Pengaturan Games berhasil disimpan.');
@@ -53,7 +58,8 @@ export default function AdminGamesSettings() {
 
   const addPrize = () => setPrizes((items) => [...items, {
     id: crypto.randomUUID(), name: 'Hadiah baru', description: '', reward_type: 'coins',
-    reward_value: 1, probability: 0, is_active: true, display_order: items.length + 1
+    reward_value: 1, probability: 0, is_active: true, display_order: items.length + 1,
+    created_at: new Date().toISOString()
   }]);
 
   if (loading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">Memuat pengaturan hadiah…</div>;
