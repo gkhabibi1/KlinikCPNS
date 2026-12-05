@@ -286,10 +286,10 @@ export default function MemberOrdersPage() {
 
                         <td className="py-4 px-6">
                           <div className="font-semibold text-slate-900">
-                            {order.subscription_packages?.name || 'Paket Try Out'}
+                            {order.product_name || order.subscription_packages?.name || 'Paket Try Out'}
                           </div>
                           <div className="text-xs text-slate-500">
-                            Durasi: {order.duration === 999 ? 'Lifetime' : `${order.duration || 1} Bulan`}
+                            {order.product_type === 'coins' ? `Isi saldo: ${order.coin_quantity || 0} Koin` : `Durasi: ${order.duration === 999 ? 'Lifetime' : `${order.duration || 1} Bulan`}`}
                           </div>
                         </td>
 

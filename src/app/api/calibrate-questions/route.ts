@@ -35,8 +35,9 @@ interface CalibratedQuestionItem {
   calibration_notes?: string;
 }
 
-function isMissingColumnError(err: any): boolean {
-  const msg = String(err?.message || err?.details || '').toLowerCase();
+function isMissingColumnError(err: unknown): boolean {
+  const details = typeof err === 'object' && err !== null ? err as { message?: unknown; details?: unknown } : {};
+  const msg = String(details.message || details.details || '').toLowerCase();
   return msg.includes('is_ai_calibrated') && (msg.includes('does not exist') || msg.includes('schema cache'));
 }
 
@@ -145,15 +146,16 @@ async function callProviderWithKey(
     }
     const text = json?.choices?.[0]?.message?.content || '[]';
     return { ok: true, rawText: text };
-  } catch (err: any) {
-    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+  } catch (err: unknown) {
+    const errorName = err instanceof Error ? err.name : '';
+    const isTimeout = errorName === 'TimeoutError' || errorName === 'AbortError';
     return {
       ok: false,
       rateLimited: isTimeout,
       status: isTimeout ? 504 : 500,
       error: isTimeout
         ? `${provider.toUpperCase()} timeout (melebihi ${Math.round(timeoutMs / 1000)} detik) — coba kurangi Batch menjadi 1-2 soal.`
-        : err?.message || 'Network error calling AI provider',
+        : err instanceof Error ? err.message : 'Network error calling AI provider',
     };
   }
 }
@@ -200,9 +202,9 @@ export async function GET() {
         headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
       }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Gagal membaca statistik kalibrasi' },
+      { error: err instanceof Error ? err.message : 'Gagal membaca statistik kalibrasi' },
       { status: 500 }
     );
   }
@@ -520,10 +522,10 @@ Tugas Anda pada setiap soal dalam array JSON input:
       switchedFromPrimary: usedProvider !== provider,
       results: activityResults,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error in /api/calibrate-questions:', err);
     return NextResponse.json(
-      { error: err?.message || 'Terjadi kesalahan saat mengkalibrasi soal.' },
+      { error: err instanceof Error ? err.message : 'Terjadi kesalahan saat mengkalibrasi soal.' },
       { status: 500 }
     );
   }

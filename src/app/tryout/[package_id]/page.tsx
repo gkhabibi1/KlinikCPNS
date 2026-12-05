@@ -105,21 +105,13 @@ export default function TryoutPage() {
         .single();
       if (pkgData) setPackageData(pkgData);
 
-      const { data: questionsData } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('package_id', params.package_id)
-        .order('question_number', { ascending: true });
-      if (questionsData) setQuestions(questionsData);
-
-      // Cek apakah paket ini adalah paket aktif 30 Days Challenge untuk user yang login
+      let isCurrentChallenge = false;
       if (user) {
         const { data: challengeDay } = await supabase
           .from('challenge_packages')
           .select('day_number')
           .eq('package_id', params.package_id)
           .single();
-
         if (challengeDay) {
           const { data: userProgress } = await supabase
             .from('challenge_progress')
@@ -127,16 +119,45 @@ export default function TryoutPage() {
             .eq('user_id', user.id)
             .eq('status', 'active')
             .single();
-
           if (userProgress && userProgress.current_day === challengeDay.day_number) {
-            setChallengeInfo({
-              isChallenge: true,
-              dayNumber: challengeDay.day_number,
-              progressId: userProgress.id,
-            });
+            isCurrentChallenge = true;
+            setChallengeInfo({ isChallenge: true, dayNumber: challengeDay.day_number, progressId: userProgress.id });
           }
         }
       }
+
+      if (pkgData?.is_premium && !isCurrentChallenge) {
+        if (!user || !session?.access_token) {
+          router.push('/login');
+          return;
+        }
+        const { data: accessProfile } = await supabase
+          .from('profiles')
+          .select('subscription_valid_until')
+          .eq('id', user.id)
+          .single();
+        const hasActiveSubscription = accessProfile?.subscription_valid_until && new Date(accessProfile.subscription_valid_until) > new Date();
+        if (!hasActiveSubscription) {
+          const accessResponse = await fetch('/api/games/tryout-access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+            body: JSON.stringify({ package_id: params.package_id })
+          });
+          if (!accessResponse.ok) {
+            const accessData = await accessResponse.json();
+            alert(accessData.error || 'Akses try out ini terkunci.');
+            router.push('/tryout-list');
+            return;
+          }
+        }
+      }
+
+      const { data: questionsData } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('package_id', params.package_id)
+        .order('question_number', { ascending: true });
+      if (questionsData) setQuestions(questionsData);
 
       setIsLoading(false);
     };
@@ -229,7 +250,7 @@ export default function TryoutPage() {
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       const { data: { session } } = await supabase.auth.getSession();
       
-      let user = currentUser || session?.user || null;
+      const user = currentUser || session?.user || null;
       let dbSaveSuccess = false;
 
       let skorTWK = 0;

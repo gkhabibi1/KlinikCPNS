@@ -57,10 +57,10 @@ export async function POST(request: Request) {
       reseller_code
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error creating reseller:', error);
     return NextResponse.json(
-      { message: error.message || 'Terjadi kesalahan server' },
+      { message: error instanceof Error ? error.message : 'Terjadi kesalahan server' },
       { status: 500 }
     );
   }

@@ -130,14 +130,24 @@ export async function GET() {
 
     if (results && results.length > 0) {
       // Ambil 1 skor terbaik per user
-      const bestByUser = new Map<string, any>();
+      type RankedResult = {
+        user_id: string;
+        package_id: string | null;
+        skor_twk: number | null;
+        skor_tiu: number | null;
+        skor_tkp: number | null;
+        skor_total: number | null;
+        is_passed: boolean | null;
+        __total: number;
+      };
+      const bestByUser = new Map<string, RankedResult>();
       for (const row of results) {
         const total =
           Number(row.skor_total) ||
           Number(row.skor_twk || 0) + Number(row.skor_tiu || 0) + Number(row.skor_tkp || 0);
         const prev = bestByUser.get(row.user_id);
         if (!prev || total > prev.__total) {
-          bestByUser.set(row.user_id, { ...row, __total: total });
+          bestByUser.set(row.user_id, { ...row, __total: total } as RankedResult);
         }
         if (bestByUser.size >= 10) break;
       }
@@ -155,12 +165,12 @@ export async function GET() {
           : Promise.resolve({ data: [] }),
       ]);
 
-      const nameMap = new Map((profiles || []).map((p: any) => [p.id, p.full_name]));
-      const pkgMap = new Map((pkgs || []).map((p: any) => [p.id, p.name]));
+      const nameMap = new Map((profiles || []).map((p: { id: string; full_name: string | null }) => [p.id, p.full_name]));
+      const pkgMap = new Map((pkgs || []).map((p: { id: string; name: string }) => [p.id, p.name]));
 
       realEntries = topReal.map((r) => ({
         display_name: maskName(nameMap.get(r.user_id)),
-        package_name: pkgMap.get(r.package_id) || 'Simulasi CAT SKD',
+        package_name: (r.package_id ? pkgMap.get(r.package_id) : null) || 'Simulasi CAT SKD',
         skor_twk: Number(r.skor_twk || 0),
         skor_tiu: Number(r.skor_tiu || 0),
         skor_tkp: Number(r.skor_tkp || 0),

@@ -49,8 +49,8 @@ export default function ResellerLoginPage() {
 
         router.push('/reseller/dashboard');
       }
-    } catch (err: any) {
-      setError(err.message || 'Login gagal');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Login gagal');
     } finally {
       setIsLoading(false);
     }

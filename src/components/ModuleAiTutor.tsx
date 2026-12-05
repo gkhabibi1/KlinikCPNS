@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Sparkles, Send, HelpCircle, MessageSquare, ChevronDown, ChevronUp, Bot, User } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Sparkles, Send, HelpCircle, ChevronDown, ChevronUp, Bot, User } from 'lucide-react';
 import ChatMessageContent from './ChatMessageContent';
 
 interface ModuleAiTutorProps {
@@ -26,6 +26,7 @@ export default function ModuleAiTutor({
   const [question, setQuestion] = useState('');
   const [qnaList, setQnaList] = useState<QnAPair[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const nextMessageId = useRef(0);
 
   const SUGGESTED_PROMPTS = [
     `Beri 1 contoh soal & trik cepat untuk materi ${moduleTitle}`,
@@ -37,7 +38,7 @@ export default function ModuleAiTutor({
     const query = (textToAsk || question).trim();
     if (!query || isLoading) return;
 
-    const tempId = `qna-${Date.now()}`;
+    const tempId = `qna-${nextMessageId.current++}`;
     const userPrompt = query;
     setQuestion('');
     setIsLoading(true);

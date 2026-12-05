@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase-client';
 import crypto from 'crypto';
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 const supabase = createClient();
 
@@ -77,6 +78,15 @@ export async function POST(request: Request) {
         console.error("Transaksi tidak ditemukan di database & order_id tidak terformat metadata.");
       }
 
+      if (tx?.product_type === 'coins') {
+        const { error: coinError } = await getSupabaseAdmin().rpc('credit_coin_purchase', { p_transaction_id: tx.id });
+        if (coinError) {
+          console.error('Gagal memberikan koin dari transaksi:', coinError);
+          return NextResponse.json({ error: 'Failed to credit coin purchase' }, { status: 500 });
+        }
+        return NextResponse.json({ message: 'Coin purchase processed successfully' }, { status: 200 });
+      }
+
       // 4. UPDATE STATUS TRANSAKSI & PERPANJANG MASA AKTIF USER
       if (userId) {
         // A. Update status transaksi di database (jika ada barisnya)
@@ -114,7 +124,9 @@ export async function POST(request: Request) {
         const newSubscriptionValidUntil = baseDate.toISOString();
 
         // C. Update masa aktif & package di tabel profiles
-        const updatePayload: any = { subscription_valid_until: newSubscriptionValidUntil };
+        const updatePayload: { subscription_valid_until: string; subscription_package_id?: string } = {
+          subscription_valid_until: newSubscriptionValidUntil
+        };
         if (packageId) {
           updatePayload.subscription_package_id = packageId;
         }

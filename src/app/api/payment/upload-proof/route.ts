@@ -140,10 +140,10 @@ export async function POST(request: Request) {
       status: updatedStatus
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Upload proof error:', error);
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan sistem saat mengunggah bukti pembayaran' },
+      { error: error instanceof Error ? error.message : 'Terjadi kesalahan sistem saat mengunggah bukti pembayaran' },
       { status: 500 }
     );
   }

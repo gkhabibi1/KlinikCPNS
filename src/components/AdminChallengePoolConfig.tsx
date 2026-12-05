@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { startTransition, useState, useEffect } from 'react';
 
 interface PackageSummary {
   id: string;
@@ -12,29 +12,44 @@ interface AdminChallengePoolConfigProps {
   allPackages: PackageSummary[];
 }
 
+interface SectorStats {
+  TWK: number;
+  TIU: number;
+  TKP: number;
+}
+
+interface ChallengePoolStats {
+  sector1: SectorStats;
+  sector2: SectorStats;
+  sector3: SectorStats;
+  unchecked: SectorStats;
+}
+
 export default function AdminChallengePoolConfig({
   allPackages,
 }: AdminChallengePoolConfigProps) {
   const [mode, setMode] = useState<'static' | 'pool'>('static');
   const [selectedPkgIds, setSelectedPkgIds] = useState<string[]>([]);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<ChallengePoolStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   const loadStats = async () => {
     try {
-      setIsLoading(true);
+      startTransition(() => setIsLoading(true));
       const res = await fetch('/api/challenge/session?action=admin_stats');
       const data = await res.json();
       if (data.config) {
-        setMode(data.config.mode || 'static');
-        setSelectedPkgIds(data.config.source_package_ids || []);
+        startTransition(() => {
+          setMode(data.config.mode || 'static');
+          setSelectedPkgIds(data.config.source_package_ids || []);
+        });
       }
-      if (data.stats) setStats(data.stats);
+      if (data.stats) startTransition(() => setStats(data.stats));
     } catch (err) {
       console.error('Error loading challenge pool stats:', err);
     } finally {
-      setIsLoading(false);
+      startTransition(() => setIsLoading(false));
     }
   };
 
@@ -68,8 +83,8 @@ export default function AdminChallengePoolConfig({
       }
       await loadStats();
       alert('✅ Pengaturan Mode Pool 30 Days Challenge berhasil disimpan!');
-    } catch (err: any) {
-      alert(err?.message || 'Gagal menyimpan pengaturan');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan');
     } finally {
       setIsSaving(false);
     }

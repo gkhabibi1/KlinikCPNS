@@ -459,7 +459,7 @@ export default function PaymentQRISPage() {
                 <div className="text-left sm:text-right">
                   <span className="text-xs text-slate-400">Paket:</span>
                   <div className="text-sm font-bold text-white">
-                    {packageData?.name || 'Paket Try Out'}
+                    {tx?.product_name || packageData?.name || 'Paket Try Out'}
                   </div>
                 </div>
               </div>
@@ -467,16 +467,17 @@ export default function PaymentQRISPage() {
               {/* Rincian Harga */}
               <div className="space-y-2 text-sm text-slate-300">
                 <div className="flex justify-between">
-                  <span>Harga Paket:</span>
+                  <span>{tx?.product_type === 'coins' ? 'Paket Koin:' : 'Harga Paket:'}</span>
                   <span>Rp {baseAmount.toLocaleString('id-ID')}</span>
                 </div>
-                <div className="flex justify-between items-center text-amber-400 font-medium bg-amber-950/20 px-2 py-1 rounded-lg">
+                {tx?.product_type === 'coins' && <div className="flex justify-between text-amber-300"><span>Koin diterima setelah pembayaran terverifikasi:</span><span>{tx.coin_quantity} Koin</span></div>}
+                {Number(uniqueCode) > 0 && <div className="flex justify-between items-center text-amber-400 font-medium bg-amber-950/20 px-2 py-1 rounded-lg">
                   <span className="flex items-center gap-1">
                     Kode Unik Identifikasi:
                     <span className="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">Otomatis</span>
                   </span>
                   <span>+Rp {uniqueCode.toLocaleString('id-ID')}</span>
-                </div>
+                </div>}
               </div>
 
               {/* Total Wajib Transfer */}

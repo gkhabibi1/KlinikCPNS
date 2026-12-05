@@ -5,10 +5,24 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import MemberLayout from '../../../components/MemberLayout';
 
+interface UserProfile {
+  [key: string]: string | null | undefined;
+  full_name?: string | null;
+  phone_number?: string | null;
+  place_of_birth?: string | null;
+  date_of_birth?: string | null;
+  gender?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postal_code?: string | null;
+  education_level?: string | null;
+  occupation?: string | null;
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   
   // State untuk semua field profil
   const [fullName, setFullName] = useState('');
@@ -66,7 +80,7 @@ export default function ProfilePage() {
       setUserId(user.id);
       setEmail(user.email || '');
 
-      const { data: profile, error } = await supabase
+      const { data: profile } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', user.id)
@@ -150,7 +164,7 @@ export default function ProfilePage() {
                   router.push('/');
               }, 3000);
           }
-      } catch (error) {
+      } catch {
           setPasswordMessage({ type: 'error', text: 'Terjadi kesalahan sistem!' });
       }
       setIsChangingPassword(false);

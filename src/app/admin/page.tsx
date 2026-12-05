@@ -11,6 +11,7 @@ import QuestionBankPanel from '@/components/QuestionBankPanel';
 import AdminResellerSettings from '@/components/AdminResellerSettings';
 import AdminChallengePoolConfig from '@/components/AdminChallengePoolConfig';
 import AdminAnalyticsPanel from '@/components/AdminAnalyticsPanel';
+import AdminGamesSettings from '@/components/AdminGamesSettings';
 import PageLoadingSpinner from '@/components/PageLoadingSpinner';
 import { buildQuestionBankPayload } from '@/lib/questionSubcategory';
 import { parseQuestionsFromText, downloadQuestionTemplate, exportQuestionsToTxt } from '@/lib/questionParser';
@@ -22,6 +23,7 @@ interface Profile {
   subscription_valid_until?: string;
   created_at?: string;
   order_count?: number;
+  transactions?: { amount?: number; status?: string; created_at?: string }[];
 }
 
 interface TryoutPackage {
@@ -88,7 +90,7 @@ const CATEGORY_LIMITS: { [key: string]: number } = {
 
 export default function AdminCommandCenter() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'analytics' | 'members' | 'packages' | 'question-bank' | 'challenge' | 'banners' | 'updates' | 'subscription-packages' | 'transactions' | 'vouchers' | 'blog' | 'resellers' | 'support'>('analytics');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'members' | 'games' | 'packages' | 'question-bank' | 'challenge' | 'banners' | 'updates' | 'subscription-packages' | 'transactions' | 'vouchers' | 'blog' | 'resellers' | 'support'>('analytics');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // State Tab Support & Live Chat
@@ -1179,6 +1181,25 @@ export default function AdminCommandCenter() {
   const updateTransactionStatus = async (transactionId: string, newStatus: string) => {
     const finalStatus = newStatus.toLowerCase();
 
+    const { data: orderToVerify } = await supabase.from('transactions').select('product_type').eq('id', transactionId).maybeSingle();
+    if (orderToVerify?.product_type === 'coins' && ['paid', 'success', 'settlement'].includes(finalStatus)) {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch('/api/admin/verify-coin-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+        body: JSON.stringify({ transaction_id: transactionId })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        alert('Gagal memverifikasi pembelian koin: ' + (result.error || 'Kesalahan sistem'));
+        return;
+      }
+      alert('✅ Pembayaran koin berhasil diverifikasi dan saldo member telah ditambahkan.');
+      fetchTransactions();
+      setShowTransactionModal(false);
+      return;
+    }
+
     const { data: tx, error: updateTxErr } = await supabase
       .from('transactions')
       .update({ 
@@ -1936,6 +1957,7 @@ export default function AdminCommandCenter() {
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 px-2">Menu Utama</div>
             <button onClick={() => setActiveTab('analytics')} className={`w-full flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${activeTab === 'analytics' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>📊 Analitik & Omset</button>
             <button onClick={() => setActiveTab('members')} className={`w-full flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${activeTab === 'members' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>👥 Data Member</button>
+            <button onClick={() => setActiveTab('games')} className={`w-full flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-colors ${activeTab === 'games' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>🎮 Games &amp; Hadiah</button>
             <button 
               onClick={() => { setActiveTab('transactions'); fetchTransactions(); }} 
               className={`w-full flex items-center justify-between px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
@@ -2060,6 +2082,7 @@ export default function AdminCommandCenter() {
             <h1 className="text-base sm:text-lg font-semibold text-slate-800 capitalize truncate">
             {activeTab === 'analytics' && 'Ringkasan Pendapatan'}
             {activeTab === 'members' && 'Manajemen Customer'}
+            {activeTab === 'games' && 'Pengaturan Games Member'}
             {activeTab === 'packages' && 'Bank Soal & Paket'}
             {activeTab === 'question-bank' && 'Bank Soal SKD (Admin Only)'}
             {activeTab === 'challenge' && 'Pengaturan 30 Day Challenge'}
@@ -2089,6 +2112,7 @@ export default function AdminCommandCenter() {
           <div className="max-w-6xl mx-auto">
             
             {activeTab === 'analytics' && <AdminAnalyticsPanel />}
+            {activeTab === 'games' && <AdminGamesSettings />}
 
             {activeTab === 'question-bank' && (
               <QuestionBankPanel
@@ -2187,7 +2211,9 @@ export default function AdminCommandCenter() {
                             <thead>
                               <tr className="bg-slate-50 border-b border-slate-200">
                                 <th className="p-4 text-sm font-semibold text-slate-600">Email / ID Pengguna</th>
-                                <th className="p-4 text-sm font-semibold text-slate-600">Masa Aktif Berakhir</th>
+                                <th className="p-4 text-sm font-semibold text-slate-600">Terdaftar</th>
+                                <th className="p-4 text-sm font-semibold text-slate-600">Subscribe Berakhir</th>
+                                <th className="p-4 text-sm font-semibold text-slate-600">Total Pembayaran</th>
                                 <th className="p-4 text-sm font-semibold text-slate-600">Status</th>
                                 <th className="p-4 text-sm font-semibold text-slate-600">Aksi</th>
                               </tr>
@@ -2203,10 +2229,16 @@ export default function AdminCommandCenter() {
                                       <div className="font-bold text-slate-800">{member.full_name || 'Tanpa Nama'}</div>
                                       <div className="text-xs text-slate-500 mt-1">{member.email || member.id.substring(0,12)+'...'}</div>
                                     </td>
+                                    <td className="p-4 text-slate-600 text-sm">
+                                      {member.created_at ? new Date(member.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                                    </td>
                                     <td className="p-4 text-slate-600 text-sm font-medium">
                                       {member.subscription_valid_until 
                                         ? validUntilDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) 
                                         : '-'}
+                                    </td>
+                                    <td className="p-4 text-slate-700 text-sm font-semibold">
+                                      Rp {(member.transactions || []).filter((tx) => ['paid', 'success', 'settlement'].includes((tx.status || '').toLowerCase())).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0).toLocaleString('id-ID')}
                                     </td>
                                     <td className="p-4">
                                       {isExpired ? (
@@ -2220,12 +2252,12 @@ export default function AdminCommandCenter() {
                                         <button
                                           onClick={async () => {
                                             setSelectedUser(member);
-                                            await fetchUserExamResults(member.id);
+                                            await Promise.all([fetchUserExamResults(member.id), fetchMemberOrders(member.id)]);
                                             setShowScoreModal(true);
                                           }}
-                                          className="text-blue-600 hover:text-blue-800 text-sm font-medium hover:underline"
+                                          className="text-blue-600 hover:text-blue-800 text-sm font-bold hover:underline"
                                         >
-                                          Detail Nilai
+                                          Selengkapnya
                                         </button>
                                         
                                         {/* TOMBOL BARU: Riwayat Order */}
@@ -3851,6 +3883,7 @@ export default function AdminCommandCenter() {
                       (tx.profiles?.full_name || '').toLowerCase().includes(q) ||
                       (tx.profiles?.email || '').toLowerCase().includes(q) ||
                       (tx.subscription_packages?.name || '').toLowerCase().includes(q) ||
+                      (tx.product_name || '').toLowerCase().includes(q) ||
                       (tx.status || '').toLowerCase().includes(q)
                     );
                   });
@@ -4084,10 +4117,10 @@ export default function AdminCommandCenter() {
                                       </div>
                                     </td>
                                     <td className="p-4 text-sm text-slate-800">
-                                      {tx.subscription_packages?.name || '-'}
+                                      {tx.product_name || tx.subscription_packages?.name || '-'}
                                     </td>
                                     <td className="p-4 text-sm text-slate-600">
-                                      {tx.duration === 999 ? 'Lifetime' : `${tx.duration} Bulan`}
+                                      {tx.product_type === 'coins' ? `${tx.coin_quantity || 0} Koin` : tx.duration === 999 ? 'Lifetime' : `${tx.duration || 1} Bulan`}
                                     </td>
                                     <td className="p-4">
                                       <div className="font-bold text-slate-800 font-mono">
@@ -4246,12 +4279,12 @@ export default function AdminCommandCenter() {
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between">
                               <span className="text-slate-600">Paket:</span>
-                              <span className="font-medium">{selectedTransaction.subscription_packages?.name || '-'}</span>
+                              <span className="font-medium">{selectedTransaction.product_name || selectedTransaction.subscription_packages?.name || '-'}</span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-slate-600">Durasi:</span>
                               <span className="font-medium">
-                                {selectedTransaction.duration === 999 ? 'Lifetime' : `${selectedTransaction.duration || 1} Bulan`}
+                                {selectedTransaction.product_type === 'coins' ? `${selectedTransaction.coin_quantity || 0} Koin` : selectedTransaction.duration === 999 ? 'Lifetime' : `${selectedTransaction.duration || 1} Bulan`}
                               </span>
                             </div>
                             <div className="flex justify-between">
@@ -5362,7 +5395,7 @@ export default function AdminCommandCenter() {
             {/* Header Modal */}
             <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 flex justify-between items-center">
               <div>
-                <h3 className="text-xl font-bold text-white"> Detail Nilai User</h3>
+                <h3 className="text-xl font-bold text-white">Informasi Member</h3>
                 <p className="text-blue-100 text-sm mt-1">{selectedUser.full_name || selectedUser.email}</p>
               </div>
               <button
@@ -5375,6 +5408,24 @@ export default function AdminCommandCenter() {
 
             {/* Content Modal */}
             <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-xs text-slate-500">Email</div>
+                  <div className="mt-1 break-all text-sm font-semibold text-slate-800">{selectedUser.email || '-'}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-xs text-slate-500">Tanggal daftar</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-800">{selectedUser.created_at ? new Date(selectedUser.created_at).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : '-'}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-xs text-slate-500">Subscribe berakhir</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-800">{selectedUser.subscription_valid_until ? new Date(selectedUser.subscription_valid_until).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : 'Belum berlangganan'}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-xs text-slate-500">Order • Pembayaran berhasil</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-800">{selectedMemberOrders.length} order • Rp {selectedMemberOrders.filter(o => ['paid', 'success', 'settlement'].includes((o.status || '').toLowerCase())).reduce((sum, o) => sum + (Number(o.amount) || 0), 0).toLocaleString('id-ID')}</div>
+                </div>
+              </div>
               {isLoadingResults ? (
                 <div className="text-center py-12 text-slate-500">
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
@@ -5566,7 +5617,7 @@ export default function AdminCommandCenter() {
                           <div>
                             <div className="font-mono text-xs text-blue-600 font-semibold">{order.unique_id}</div>
                             <div className="font-semibold text-slate-800 mt-1">
-                              {order.subscription_packages?.name || 'Unknown Package'}
+                              {order.product_name || order.subscription_packages?.name || 'Unknown Package'}
                             </div>
                           </div>
                           <span className={`px-2 py-1 rounded-full text-xs font-bold ${
@@ -5587,7 +5638,7 @@ export default function AdminCommandCenter() {
                           <div>
                             <div className="text-slate-500">Durasi</div>
                             <div className="font-medium">
-                              {order.duration === 999 ? 'Lifetime' : `${order.duration} Bulan`}
+                              {order.product_type === 'coins' ? `${order.coin_quantity || 0} Koin` : order.duration === 999 ? 'Lifetime' : `${order.duration || 1} Bulan`}
                             </div>
                           </div>
                           <div>

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { startTransition, useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import Link from "next/link";
+import Image from "next/image";
 import PanduanCPNS2026Content from "@/components/PanduanCPNS2026Content";
 import PlatformHeader from "@/components/PlatformHeader";
 import {
@@ -41,6 +42,16 @@ const VALID_TABS: PlatformTab[] = [
   "harga",
   "testimoni",
 ];
+
+type LandingPlan = {
+  id: string;
+  name: string;
+  price: number;
+  duration_months: number;
+  description?: string;
+  subscription_benefits?: { id: string; benefit_text: string }[];
+  benefits?: string[];
+};
 
 /* ----------------------------------------------------------------------- */
 /*  Tab 1 (Beranda): Ringkas, Storytelling Awal, & Biaya                  */
@@ -120,8 +131,10 @@ function Hero({ onSwitchTab }: { onSwitchTab: (tab: PlatformTab) => void }) {
 
         <div className="relative">
           <div className="overflow-hidden rounded-3xl border border-slate-100 shadow-xl shadow-blue-100/60">
-            <img
+            <Image
               src="https://ik.imagekit.io/e2yna5qg8/Home%201.jpg"
+              width={1200}
+              height={800}
               alt="Persiapkan Lolos CPNS 2026 di KlinikCPNS"
               className="w-full h-auto max-h-[500px] object-cover rounded-3xl"
             />
@@ -255,8 +268,10 @@ function StorytellingOverview({
 
         <div className="grid grid-cols-2 gap-4">
           <div className="col-span-2 overflow-hidden rounded-3xl border border-slate-100 shadow-lg shadow-slate-200/50">
-            <img
+            <Image
               src="https://ik.imagekit.io/e2yna5qg8/Home%202.jpg"
+              width={1200}
+              height={800}
               alt="Peluang Lolos CPNS 2026 - KlinikCPNS"
               className="w-full h-auto rounded-3xl"
             />
@@ -542,8 +557,10 @@ function HomeTestimonialSummary({
             >
               <div>
                 <div className="flex items-center gap-3 mb-3">
-                  <img
+                  <Image
                     src={item.photo}
+                    width={44}
+                    height={44}
                     alt={item.name}
                     className="w-11 h-11 rounded-full object-cover shrink-0 border-2 border-blue-100 bg-blue-50"
                   />
@@ -582,7 +599,7 @@ function HomePricingSection({
   discountPercentage = 0,
   onSwitchTab,
 }: {
-  plans: any[];
+  plans: LandingPlan[];
   resellerCode?: string;
   customCheckoutLink?: string;
   discountPercentage?: number;
@@ -686,8 +703,10 @@ function Footer({ onSwitchTab }: { onSwitchTab: (tab: PlatformTab) => void }) {
           onClick={() => onSwitchTab("beranda")}
           className="flex items-center gap-2.5 shrink-0 cursor-pointer"
         >
-          <img
+          <Image
             src="https://ik.imagekit.io/e2yna5qg8/Logo%20Klinik%20CPNS.png"
+            width={256}
+            height={72}
             alt="KlinikCPNS Logo"
             className="h-8 md:h-9 w-auto object-contain brightness-0 invert"
           />
@@ -787,7 +806,7 @@ export default function KlinikCPNSLandingPage({
   discountPercentage = 0,
 }: LandingPageProps = {}) {
   const [activeTab, setActiveTab] = useState<PlatformTab>("beranda");
-  const [plans, setPlans] = useState<any[]>([]);
+  const [plans, setPlans] = useState<LandingPlan[]>([]);
 
   useEffect(() => {
     if (resellerCode) {
@@ -805,7 +824,7 @@ export default function KlinikCPNSLandingPage({
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab") as PlatformTab | null;
       if (tabParam && VALID_TABS.includes(tabParam)) {
-        setActiveTab(tabParam);
+        startTransition(() => setActiveTab(tabParam));
       }
     } catch {
       // Abaikan jika window tidak tersedia

@@ -94,10 +94,10 @@ export async function POST(request: Request) {
       order_id: order_id
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Midtrans API error:', error);
     return NextResponse.json(
-      { message: error.message || 'Terjadi kesalahan' },
+      { message: error instanceof Error ? error.message : 'Terjadi kesalahan' },
       { status: 500 }
     );
   }

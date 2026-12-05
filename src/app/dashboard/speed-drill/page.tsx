@@ -372,7 +372,7 @@ export default function SpeedDrillPage() {
 
     try {
       const existingLocal = localStorage.getItem('user_mistakes');
-      let currentMistakes: any[] = existingLocal ? JSON.parse(existingLocal) : [];
+      const currentMistakes: any[] = existingLocal ? JSON.parse(existingLocal) : [];
 
       results.wrongQuestions.forEach(wq => {
         if (!currentMistakes.some(m => m.question_text?.trim() === wq.question_text?.trim())) {

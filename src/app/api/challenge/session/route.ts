@@ -14,6 +14,17 @@ const DEFAULT_POOL_CONFIG: ChallengePoolConfig = {
   source_package_ids: [],
 };
 
+interface PoolQuestion {
+  id: string;
+  package_id: string | null;
+  category: string | null;
+  [key: string]: unknown;
+}
+
+interface QuestionReview {
+  difficulty?: number;
+}
+
 async function readSettingJson<T>(key: string, fallback: T): Promise<T> {
   try {
     const supabaseAdmin = getSupabaseAdmin();
@@ -48,7 +59,7 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function normalizeCat(raw?: string): 'TWK' | 'TIU' | 'TKP' {
+function normalizeCat(raw?: string | null): 'TWK' | 'TIU' | 'TKP' {
   const up = (raw || 'TWK').toUpperCase();
   if (up.includes('TIU')) return 'TIU';
   if (up.includes('TKP')) return 'TKP';
@@ -81,7 +92,7 @@ async function fetchPoolQuestions(packageIds: string[]) {
       .select('package_id')
       .not('package_id', 'is', null);
     targetPkgIds = Array.from(
-      new Set((challengePkgs || []).map((c: any) => c.package_id).filter(Boolean))
+      new Set((challengePkgs || []).map((c: { package_id: string | null }) => c.package_id).filter((id): id is string => Boolean(id)))
     );
   }
 
@@ -89,7 +100,7 @@ async function fetchPoolQuestions(packageIds: string[]) {
     return { questions: [], fallbackPackageId: null as string | null };
   }
 
-  let allQuestions: any[] = [];
+  let allQuestions: PoolQuestion[] = [];
   const chunkSize = 30;
   for (let i = 0; i < targetPkgIds.length; i += chunkSize) {
     const chunk = targetPkgIds.slice(i, i + chunkSize);
@@ -97,7 +108,7 @@ async function fetchPoolQuestions(packageIds: string[]) {
       .from('questions')
       .select('*')
       .in('package_id', chunk);
-    if (data) allQuestions = allQuestions.concat(data);
+    if (data) allQuestions = allQuestions.concat(data as PoolQuestion[]);
   }
 
   return {
@@ -119,24 +130,24 @@ export async function GET(request: Request) {
       return NextResponse.json({ config });
     }
 
-    const reviewsMap = await readSettingJson<Record<string, any>>(
+    const reviewsMap = await readSettingJson<Record<string, QuestionReview>>(
       REVIEWS_SETTING_KEY,
       {}
     );
 
     // Bangun map review per question_id maupun source_question_id
-    let qbMap = new Map<string, string>();
+    const qbMap = new Map<string, string>();
     if (Object.keys(reviewsMap).length > 0) {
       const supabaseAdmin = getSupabaseAdmin();
       const { data: qbRows } = await supabaseAdmin
         .from('question_bank')
         .select('id, source_question_id');
-      (qbRows || []).forEach((r: any) => {
+      (qbRows || []).forEach((r: { id: string; source_question_id: string | null }) => {
         if (r.source_question_id) qbMap.set(r.source_question_id, r.id);
       });
     }
 
-    const getDifficulty = (q: any): number | null => {
+    const getDifficulty = (q: PoolQuestion): number | null => {
       const rev = reviewsMap[q.id] || reviewsMap[qbMap.get(q.id) || ''];
       return rev?.difficulty ? Number(rev.difficulty) : null;
     };
@@ -233,7 +244,7 @@ export async function GET(request: Request) {
       { cat: 'TKP', count: 45 },
     ];
 
-    const selectedQuestions: any[] = [];
+    const selectedQuestions: PoolQuestion[] = [];
 
     for (const { cat, count } of quotas) {
       const catPool = poolQuestions.filter((q) => normalizeCat(q.category) === cat);
@@ -270,7 +281,7 @@ export async function GET(request: Request) {
         ...p4SeenFallback,
       ];
 
-      const picked: any[] = [];
+      const picked: PoolQuestion[] = [];
       const pickedIds = new Set<string>();
       for (const item of orderedCandidates) {
         if (picked.length >= count) break;
@@ -303,10 +314,10 @@ export async function GET(request: Request) {
       fallbackPackageId,
       questions: numberedQuestions,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Challenge session error:', err);
     return NextResponse.json(
-      { error: err?.message || 'Gagal memproses sesi 30 Days Challenge' },
+      { error: err instanceof Error ? err.message : 'Gagal memproses sesi 30 Days Challenge' },
       { status: 500 }
     );
   }
@@ -327,9 +338,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ error: 'Action tidak valid' }, { status: 400 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Gagal menyimpan konfigurasi Challenge Pool' },
+      { error: err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi Challenge Pool' },
       { status: 500 }
     );
   }

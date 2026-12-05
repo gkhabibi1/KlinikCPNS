@@ -21,7 +21,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Home,
-  ShieldCheck
+  ShieldCheck,
+  Gamepad2
 } from 'lucide-react';
 
 interface MemberLayoutProps {
@@ -352,6 +353,10 @@ function MemberLayoutContent({ children }: MemberLayoutProps) {
                 Akun &amp; Paket
               </div>
             )}
+            <Link href="/dashboard/games" title="Games Koin" className={navItemClass(pathname === '/dashboard/games')}>
+              <Gamepad2 className={`w-[18px] h-[18px] flex-shrink-0 ${isSidebarOpen && 'mr-3'}`} strokeWidth={1.75} />
+              <span className={`${!isSidebarOpen && 'hidden'}`}>Games &amp; Koin</span>
+            </Link>
             <Link
               href="/dashboard?tab=subscription"
               onClick={(e) => {
@@ -489,7 +494,7 @@ function MemberLayoutContent({ children }: MemberLayoutProps) {
 
       {/* BOTTOM NAVIGATION - MOBILE */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-lg border-t border-slate-200/80 z-50 pb-safe shadow-lg">
-        <div className="grid grid-cols-5 gap-1 px-2 pt-1.5 pb-1">
+        <div className="grid grid-cols-6 gap-1 px-1.5 pt-1.5 pb-1">
           {/* Home */}
           <Link
             href="/dashboard"
@@ -503,6 +508,12 @@ function MemberLayoutContent({ children }: MemberLayoutProps) {
           >
             <Home className="w-5 h-5 mb-1" strokeWidth={isDashboardActive ? 2.2 : 1.75} />
             <span className="text-[10px]">Home</span>
+          </Link>
+
+          {/* Games */}
+          <Link href="/dashboard/games" className={`flex flex-col items-center py-1.5 transition-all ${pathname === '/dashboard/games' ? 'text-violet-600 font-semibold' : 'text-slate-400 hover:text-slate-600'}`}>
+            <Gamepad2 className="w-5 h-5 mb-1" strokeWidth={pathname === '/dashboard/games' ? 2.2 : 1.75} />
+            <span className="text-[10px]">Games</span>
           </Link>
 
           {/* Materi */}

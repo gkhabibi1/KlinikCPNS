@@ -134,7 +134,7 @@ Untuk bantuan langsung dari tim Admin kami, Anda dapat menghubungi WhatsApp kami
       source: source
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error pada API Auto-Reply:', error);
     // Tetap kembalikan fallback jawaban agar user tidak melihat chat macet
     return NextResponse.json({

@@ -210,7 +210,7 @@ export interface QuestionBankPayloadInput {
   option_e_image_url?: string | null;
   correct_answer?: string | null;
   explanation?: string | null;
-  tkp_scores?: any;
+  tkp_scores?: Record<string, number> | null;
 }
 
 /**

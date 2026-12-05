@@ -57,7 +57,7 @@ export default function CheckoutPage() {
       if (plansData) {
         setPlans(plansData);
         // Default pilih paket 3 bulan (paling populer)
-        setSelectedPlan(plansData.find((p: any) => p.duration_months === 3) || plansData[0]);
+        setSelectedPlan(plansData.find((p: { duration_months: number }) => p.duration_months === 3) || plansData[0]);
       }
     };
     loadData();

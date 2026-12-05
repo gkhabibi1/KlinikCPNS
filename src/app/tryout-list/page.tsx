@@ -354,7 +354,8 @@ export default function TryoutListPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {packages.map(pkg => {
-              const isLocked = pkg.is_premium && isExpired;
+              const hasLifetimeTryoutCredits = Number(userProfile?.lifetime_tryout_credits || 0) > 0;
+              const isLocked = pkg.is_premium && isExpired && !hasLifetimeTryoutCredits;
               const latestScore = latestScores[pkg.id] ?? -1;
               const history = examHistory[pkg.id] ?? [];
               const isFree = pkg.is_free || !pkg.is_premium;
@@ -442,7 +443,7 @@ export default function TryoutListPage() {
                     ) : (
                       <>
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Mulai Ujian</span>
+                        <span>{pkg.is_premium && isExpired && hasLifetimeTryoutCredits ? `Pakai 1 Kredit (${userProfile.lifetime_tryout_credits} tersedia)` : 'Mulai Ujian'}</span>
                       </>
                     )}
                   </Link>

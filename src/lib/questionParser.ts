@@ -22,6 +22,20 @@ export interface ParsedQuestion {
   };
 }
 
+type OptionKey = 'a' | 'b' | 'c' | 'd' | 'e';
+
+interface ParsedQuestionDraft {
+  type: string;
+  number: number | null;
+  question: string;
+  correct: string;
+  explanation: string;
+  verified?: ParsedQuestion['verified'];
+  difficulty?: ParsedQuestion['difficulty'];
+  options: Record<string, string>;
+  scores: Record<string, number>;
+}
+
 export const QUESTION_TEMPLATE_TEXT = `TYPE: TWK
 NUMBER: 1
 QUESTION: Pancasila sebagai ideologi terbuka memiliki makna bahwa...
@@ -95,7 +109,7 @@ export function parseQuestionsFromText(text: string): ParsedQuestion[] {
   for (let bIndex = 0; bIndex < blocks.length; bIndex++) {
     const block = blocks[bIndex];
     const lines = block.split('\n');
-    const question: any = {
+    const question: ParsedQuestionDraft = {
       type: 'TWK',
       number: null,
       question: '',
@@ -163,14 +177,14 @@ export function parseQuestionsFromText(text: string): ParsedQuestion[] {
       } else if (/^([A-E])[:\.\)]\s*/i.test(line)) {
         const match = rawLine.match(/^\s*([A-E])[:\.\)]\s*(.*)$/i);
         if (match) {
-          const optKey = match[1].toLowerCase();
+        const optKey = match[1].toLowerCase() as OptionKey;
           question.options[optKey] = match[2];
           currentField = `option_${optKey}`;
         }
       } else if (/^SCORE_([A-E]):\s*/i.test(line)) {
         const match = line.match(/^SCORE_([A-E]):\s*(\d+)/i);
         if (match) {
-          const optKey = match[1].toLowerCase();
+          const optKey = match[1].toLowerCase() as OptionKey;
           question.scores[optKey] = parseInt(match[2]);
         }
         currentField = null;
@@ -181,7 +195,7 @@ export function parseQuestionsFromText(text: string): ParsedQuestion[] {
         } else if (currentField === 'explanation') {
           question.explanation += (question.explanation ? '\n' : '') + rawLine;
         } else if (currentField && currentField.startsWith('option_')) {
-          const optKey = currentField.replace('option_', '');
+          const optKey = currentField.replace('option_', '') as OptionKey;
           question.options[optKey] += (question.options[optKey] ? '\n' : '') + rawLine;
         }
       }

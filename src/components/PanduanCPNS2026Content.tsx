@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { startTransition, useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Calendar,
@@ -137,7 +137,11 @@ export default function PanduanCPNS2026Content({
     try {
       const saved = localStorage.getItem(CHECKLIST_STORAGE_KEY);
       if (saved) {
-        setCheckedDocs(JSON.parse(saved));
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const validEntries = Object.entries(parsed).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean');
+          startTransition(() => setCheckedDocs(Object.fromEntries(validEntries)));
+        }
       }
     } catch {
       // ignore localStorage errors
