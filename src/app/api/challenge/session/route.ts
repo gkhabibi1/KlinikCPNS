@@ -18,6 +18,7 @@ interface PoolQuestion {
   id: string;
   package_id: string | null;
   category: string | null;
+  question_category?: string | null;
   [key: string]: unknown;
 }
 
@@ -59,12 +60,19 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function normalizeCat(raw?: string | null): 'TWK' | 'TIU' | 'TKP' {
-  const up = (raw || 'TWK').toUpperCase();
-  if (up.includes('TIU')) return 'TIU';
-  if (up.includes('TKP')) return 'TKP';
+function normalizeCat(questionCategory?: string | null, category?: string | null): 'TWK' | 'TIU' | 'TKP' {
+  const values = [questionCategory, category].map((value) => (value || '').toUpperCase());
+  if (values.some((value) => value.includes('TIU'))) return 'TIU';
+  if (values.some((value) => value.includes('TKP'))) return 'TKP';
   return 'TWK';
 }
+
+const QUESTION_QUOTAS: Array<{ cat: 'TWK' | 'TIU' | 'TKP'; count: number }> = [
+  { cat: 'TWK', count: 30 },
+  { cat: 'TIU', count: 35 },
+  { cat: 'TKP', count: 45 },
+];
+const DAILY_QUESTION_COUNT = QUESTION_QUOTAS.reduce((total, quota) => total + quota.count, 0);
 
 function getTargetDifficultiesForDay(dayNumber: number): {
   primary: number[];
@@ -101,14 +109,22 @@ async function fetchPoolQuestions(packageIds: string[]) {
   }
 
   let allQuestions: PoolQuestion[] = [];
-  const chunkSize = 30;
+  const chunkSize = 10;
   for (let i = 0; i < targetPkgIds.length; i += chunkSize) {
     const chunk = targetPkgIds.slice(i, i + chunkSize);
-    const { data } = await supabaseAdmin
-      .from('questions')
-      .select('*')
-      .in('package_id', chunk);
-    if (data) allQuestions = allQuestions.concat(data as PoolQuestion[]);
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data } = await supabaseAdmin
+        .from('questions')
+        .select('*')
+        .in('package_id', chunk)
+        .range(from, from + pageSize - 1);
+      if (!data || data.length === 0) break;
+      allQuestions = allQuestions.concat(data as PoolQuestion[]);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
   }
 
   return {
@@ -163,7 +179,7 @@ export async function GET(request: Request) {
       };
 
       questions.forEach((q) => {
-        const cat = normalizeCat(q.category);
+        const cat = normalizeCat(q.question_category, q.category);
         const diff = getDifficulty(q);
         if (!diff) {
           stats.unchecked[cat]++;
@@ -223,7 +239,11 @@ export async function GET(request: Request) {
         .filter(Boolean)
         .map((q, idx) => ({ ...q, question_number: idx + 1 }));
 
-      if (restored.length > 0) {
+      const restoredHasRequiredMix = restored.length === DAILY_QUESTION_COUNT &&
+        QUESTION_QUOTAS.every(({ cat, count }) =>
+          restored.filter((question) => normalizeCat(question.question_category, question.category) === cat).length === count
+        );
+      if (restoredHasRequiredMix) {
         return NextResponse.json({
           mode: 'pool',
           dayNumber,
@@ -238,16 +258,10 @@ export async function GET(request: Request) {
     const seenIds = new Set(await readSettingJson<string[]>(seenKey, []));
     const { primary, fallback } = getTargetDifficultiesForDay(dayNumber);
 
-    const quotas: Array<{ cat: 'TWK' | 'TIU' | 'TKP'; count: number }> = [
-      { cat: 'TWK', count: 30 },
-      { cat: 'TIU', count: 35 },
-      { cat: 'TKP', count: 45 },
-    ];
-
     const selectedQuestions: PoolQuestion[] = [];
 
-    for (const { cat, count } of quotas) {
-      const catPool = poolQuestions.filter((q) => normalizeCat(q.category) === cat);
+    for (const { cat, count } of QUESTION_QUOTAS) {
+      const catPool = poolQuestions.filter((q) => normalizeCat(q.question_category, q.category) === cat);
 
       const p1UnseenPrimary = shuffleArray(
         catPool.filter((q) => {
@@ -292,6 +306,18 @@ export async function GET(request: Request) {
       }
 
       selectedQuestions.push(...picked);
+    }
+
+    if (selectedQuestions.length !== DAILY_QUESTION_COUNT) {
+      const available = Object.fromEntries(QUESTION_QUOTAS.map(({ cat }) => [
+        cat,
+        selectedQuestions.filter((question) => normalizeCat(question.question_category, question.category) === cat).length,
+      ]));
+      return NextResponse.json({
+        error: `Pool belum cukup untuk membentuk ${DAILY_QUESTION_COUNT} soal. Tersedia: TWK ${available.TWK}/30, TIU ${available.TIU}/35, TKP ${available.TKP}/45. Pilih lebih banyak paket atau tambahkan soal ke pool.`,
+        required: { TWK: 30, TIU: 35, TKP: 45, total: DAILY_QUESTION_COUNT },
+        available,
+      }, { status: 409 });
     }
 
     const numberedQuestions = selectedQuestions.map((q, idx) => ({
