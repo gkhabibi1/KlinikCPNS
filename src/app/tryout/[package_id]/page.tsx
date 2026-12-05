@@ -98,6 +98,17 @@ export default function TryoutPage() {
         return;
       }
 
+      const poolConfigResponse = await fetch('/api/challenge/session?action=config_only').catch(() => null);
+      const poolConfigData = poolConfigResponse?.ok ? await poolConfigResponse.json() : null;
+      const reservedPoolPackageIds = poolConfigData?.config?.mode === 'pool' && Array.isArray(poolConfigData.config.source_package_ids)
+        ? poolConfigData.config.source_package_ids as string[]
+        : [];
+      if (reservedPoolPackageIds.includes(String(params.package_id))) {
+        alert('Paket ini khusus digunakan untuk 30 Days Challenge. Silakan pilih paket Tryout CAT lainnya.');
+        router.replace('/tryout-list');
+        return;
+      }
+
       const { data: pkgData } = await supabase
         .from('tryout_packages')
         .select('*')

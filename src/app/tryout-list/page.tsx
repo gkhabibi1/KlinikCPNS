@@ -100,17 +100,27 @@ export default function TryoutListPage() {
         }
 
         // 2. Ambil daftar package_id yang sudah digunakan untuk challenge
-        const { data: challengePackages } = await supabase
-          .from('challenge_packages')
-          .select('package_id')
-          .eq('is_active', true);
+        const [{ data: challengePackages }, poolConfigResponse] = await Promise.all([
+          supabase
+            .from('challenge_packages')
+            .select('package_id')
+            .eq('is_active', true),
+          fetch('/api/challenge/session?action=config_only').catch(() => null),
+        ]);
+        const poolConfigData = poolConfigResponse?.ok ? await poolConfigResponse.json() : null;
 
-        // 3. Buat Set dari package_id challenge untuk filter cepat
+        // Exclude static Challenge packages and, in pool mode, every source package
+        // reserved for the 30 Days Challenge question pool.
         const challengePackageIds = new Set(
-          challengePackages?.map((c: any) => c.package_id) || []
+          [
+            ...(challengePackages?.map((c: any) => c.package_id) || []),
+            ...(poolConfigData?.config?.mode === 'pool' && Array.isArray(poolConfigData.config.source_package_ids)
+              ? poolConfigData.config.source_package_ids
+              : []),
+          ]
         );
 
-        // 4. Filter paket: hanya yang TIDAK ada di challenge
+        // Hide challenge-only packages from the regular Tryout CAT catalog.
         const filteredPackages = (allPackages || []).filter(
           (pkg: any) => !challengePackageIds.has(pkg.id)
         );

@@ -42,7 +42,10 @@ export async function POST(request: Request) {
       const status = error.message.includes('Koin tidak cukup') ? 402 : 400;
       return NextResponse.json({ error: error.message }, { status });
     }
-    return NextResponse.json(data);
+    return NextResponse.json({
+      ...data,
+      prize: { ...data.prize, id: prize.id }
+    });
   } catch (error) {
     console.error('Game play failed:', error);
     return NextResponse.json({ error: 'Game belum siap. Coba lagi sebentar.' }, { status: 500 });
